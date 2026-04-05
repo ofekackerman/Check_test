@@ -5,11 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Snake Game</title>
   <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
 
     body {
       background: #1a1a2e;
@@ -37,17 +33,10 @@
       font-size: 1.1rem;
     }
 
-    #scoreboard span {
-      color: #a0a0c0;
-    }
+    #scoreboard span { color: #a0a0c0; }
+    #scoreboard strong { color: #4ecca3; }
 
-    #scoreboard strong {
-      color: #4ecca3;
-    }
-
-    #game-container {
-      position: relative;
-    }
+    #game-container { position: relative; }
 
     canvas {
       border: 2px solid #4ecca3;
@@ -56,34 +45,42 @@
       display: block;
     }
 
-    #overlay {
+    /* ── Screens ── */
+    .screen {
       position: absolute;
       inset: 0;
-      background: rgba(26, 26, 46, 0.85);
+      background: rgba(26, 26, 46, 0.92);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       border-radius: 4px;
+      padding: 20px;
     }
 
-    #overlay h2 {
+    .screen h2 {
       font-size: 2rem;
       color: #4ecca3;
-      margin-bottom: 10px;
+      margin-bottom: 16px;
     }
 
-    #overlay p {
-      color: #a0a0c0;
-      margin-bottom: 6px;
-      font-size: 0.95rem;
-    }
+    .screen p { color: #a0a0c0; margin-bottom: 6px; font-size: 0.95rem; }
 
-    #overlay .final-score {
-      font-size: 1.4rem;
+    /* Name entry */
+    #name-screen input {
+      background: #0f1a35;
+      border: 2px solid #4ecca3;
+      border-radius: 4px;
       color: #fff;
-      margin: 10px 0 20px;
+      font-size: 1.2rem;
+      padding: 10px 16px;
+      text-align: center;
+      width: 220px;
+      margin-bottom: 18px;
+      outline: none;
     }
+
+    #name-screen input:focus { border-color: #38b28e; }
 
     button {
       background: #4ecca3;
@@ -98,9 +95,49 @@
       transition: background 0.2s;
     }
 
-    button:hover {
-      background: #38b28e;
+    button:hover { background: #38b28e; }
+
+    /* Game-over screen */
+    #gameover-screen .final-score {
+      font-size: 1.6rem;
+      color: #fff;
+      margin: 4px 0 16px;
     }
+
+    /* Leaderboard */
+    #leaderboard {
+      width: 100%;
+      max-height: 200px;
+      overflow-y: auto;
+      margin-bottom: 18px;
+    }
+
+    #leaderboard table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.9rem;
+    }
+
+    #leaderboard th {
+      color: #4ecca3;
+      text-align: left;
+      padding: 4px 8px;
+      border-bottom: 1px solid #2a2a4a;
+    }
+
+    #leaderboard td {
+      padding: 5px 8px;
+      border-bottom: 1px solid #1e1e3a;
+      color: #c0c0d0;
+    }
+
+    #leaderboard tr.me td {
+      color: #fff;
+      background: rgba(78, 204, 163, 0.15);
+      font-weight: bold;
+    }
+
+    #leaderboard tr.me td:first-child::after { content: ' ◀'; color: #4ecca3; }
 
     #controls {
       margin-top: 16px;
@@ -118,18 +155,36 @@
     <div><span>Best: </span><strong id="best">0</strong></div>
     <div><span>Level: </span><strong id="level">1</strong></div>
   </div>
+
   <div id="game-container">
     <canvas id="canvas" width="400" height="400"></canvas>
-    <div id="overlay">
-      <h2 id="overlay-title">Snake</h2>
-      <p id="overlay-msg">Use arrow keys or WASD to move</p>
-      <div class="final-score" id="final-score" style="display:none"></div>
-      <button id="start-btn">Start Game</button>
+
+    <!-- Name entry screen -->
+    <div class="screen" id="name-screen">
+      <h2>Snake</h2>
+      <p>Enter your name to play</p>
+      <input id="name-input" type="text" maxlength="16" placeholder="Your name" autocomplete="off" />
+      <button id="name-btn">Play</button>
+    </div>
+
+    <!-- Pause screen -->
+    <div class="screen" id="pause-screen" style="display:none">
+      <h2>Paused</h2>
+      <p>Press P or click to resume</p>
+      <button id="resume-btn">Resume</button>
+    </div>
+
+    <!-- Game over screen -->
+    <div class="screen" id="gameover-screen" style="display:none">
+      <h2>Game Over</h2>
+      <p id="player-label"></p>
+      <div class="final-score" id="final-score"></div>
+      <div id="leaderboard"></div>
+      <button id="play-again-btn">Play Again</button>
     </div>
   </div>
-  <div id="controls">
-    Arrow keys / WASD &nbsp;|&nbsp; P to pause
-  </div>
+
+  <div id="controls">Arrow keys / WASD &nbsp;|&nbsp; P to pause</div>
 
   <script>
     const canvas = document.getElementById('canvas');
@@ -138,45 +193,82 @@
     const COLS = canvas.width / GRID;
     const ROWS = canvas.height / GRID;
 
-    const scoreEl = document.getElementById('score');
-    const bestEl = document.getElementById('best');
-    const levelEl = document.getElementById('level');
-    const overlay = document.getElementById('overlay');
-    const overlayTitle = document.getElementById('overlay-title');
-    const overlayMsg = document.getElementById('overlay-msg');
+    const scoreEl      = document.getElementById('score');
+    const bestEl       = document.getElementById('best');
+    const levelEl      = document.getElementById('level');
+    const nameScreen   = document.getElementById('name-screen');
+    const nameInput    = document.getElementById('name-input');
+    const nameBtn      = document.getElementById('name-btn');
+    const pauseScreen  = document.getElementById('pause-screen');
+    const resumeBtn    = document.getElementById('resume-btn');
+    const gameoverScreen = document.getElementById('gameover-screen');
+    const playerLabel  = document.getElementById('player-label');
     const finalScoreEl = document.getElementById('final-score');
-    const startBtn = document.getElementById('start-btn');
+    const leaderboardEl = document.getElementById('leaderboard');
+    const playAgainBtn = document.getElementById('play-again-btn');
 
     const COLORS = {
-      bg: '#16213e',
-      grid: '#1a2540',
-      snakeHead: '#4ecca3',
-      snakeBody: '#2d9b7d',
-      snakeBorder: '#38b28e',
-      food: '#e94560',
-      foodGlow: 'rgba(233,69,96,0.4)',
-      bonus: '#f5a623',
-      bonusGlow: 'rgba(245,166,35,0.4)',
+      bg: '#16213e', grid: '#1a2540',
+      snakeHead: '#4ecca3', snakeBody: '#2d9b7d', snakeBorder: '#38b28e',
+      food: '#e94560', foodGlow: 'rgba(233,69,96,0.4)',
+      bonus: '#f5a623', bonusGlow: 'rgba(245,166,35,0.4)',
     };
 
-    let snake, dir, nextDir, food, bonus, score, best, level, speed, gameLoop, paused, running;
+    // ── Leaderboard storage ──
+    function getLeaderboard() {
+      try { return JSON.parse(localStorage.getItem('snakeLeaderboard') || '[]'); }
+      catch { return []; }
+    }
+
+    function saveLeaderboard(lb) {
+      localStorage.setItem('snakeLeaderboard', JSON.stringify(lb));
+    }
+
+    function addScore(name, s) {
+      const lb = getLeaderboard();
+      lb.push({ name, score: s, date: new Date().toLocaleDateString() });
+      lb.sort((a, b) => b.score - a.score);
+      if (lb.length > 20) lb.length = 20;
+      saveLeaderboard(lb);
+      return lb;
+    }
+
+    function renderLeaderboard(lb, currentName, currentScore) {
+      // Find the index of the entry we just added (first match)
+      const myIndex = lb.findIndex(e => e.name === currentName && e.score === currentScore);
+
+      let html = '<table><thead><tr><th>#</th><th>Name</th><th>Score</th></tr></thead><tbody>';
+      lb.forEach((e, i) => {
+        const isMine = i === myIndex;
+        html += `<tr${isMine ? ' class="me"' : ''}>
+          <td>${i + 1}</td>
+          <td>${escHtml(e.name)}</td>
+          <td>${e.score}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      leaderboardEl.innerHTML = html;
+
+      // Scroll the player's row into view
+      const myRow = leaderboardEl.querySelector('tr.me');
+      if (myRow) myRow.scrollIntoView({ block: 'nearest' });
+    }
+
+    function escHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+
+    // ── Game state ──
+    let snake, dir, nextDir, food, bonus, score, best, level, speed, gameLoop, paused, running, playerName;
 
     best = parseInt(localStorage.getItem('snakeBest') || '0');
     bestEl.textContent = best;
 
     function init() {
-      snake = [
-        { x: 10, y: 10 },
-        { x: 9, y: 10 },
-        { x: 8, y: 10 },
-      ];
+      snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
       dir = { x: 1, y: 0 };
       nextDir = { x: 1, y: 0 };
-      score = 0;
-      level = 1;
-      speed = 150;
-      paused = false;
-      bonus = null;
+      score = 0; level = 1; speed = 150; paused = false; bonus = null;
       scoreEl.textContent = 0;
       levelEl.textContent = 1;
       placeFood();
@@ -184,10 +276,8 @@
 
     function placeFood() {
       food = randomEmpty();
-      // Occasionally spawn bonus food
       if (Math.random() < 0.2) {
         bonus = randomEmpty();
-        // Bonus disappears after a few seconds
         clearTimeout(bonus._timer);
         bonus._timer = setTimeout(() => { bonus = null; draw(); }, 5000);
       }
@@ -208,48 +298,31 @@
       dir = nextDir;
       const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
 
-      // Wall collision
-      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
-        return gameOver();
-      }
-      // Self collision
-      if (snake.some(s => s.x === head.x && s.y === head.y)) {
-        return gameOver();
-      }
+      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) return gameOver();
+      if (snake.some(s => s.x === head.x && s.y === head.y)) return gameOver();
 
       snake.unshift(head);
 
       let ate = false;
       if (head.x === food.x && head.y === food.y) {
-        score += level * 10;
-        ate = true;
-        updateScore();
-        placeFood();
+        score += level * 10; ate = true; updateScore(); placeFood();
       } else if (bonus && head.x === bonus.x && head.y === bonus.y) {
-        score += level * 30;
-        clearTimeout(bonus._timer);
-        bonus = null;
-        ate = true;
-        updateScore();
+        score += level * 30; clearTimeout(bonus._timer); bonus = null; ate = true; updateScore();
       }
 
       if (!ate) snake.pop();
-
       draw();
     }
 
     function updateScore() {
       scoreEl.textContent = score;
       if (score > best) {
-        best = score;
-        bestEl.textContent = best;
+        best = score; bestEl.textContent = best;
         localStorage.setItem('snakeBest', best);
       }
-      // Level up every 100 points
       const newLevel = Math.floor(score / 100) + 1;
       if (newLevel !== level) {
-        level = newLevel;
-        levelEl.textContent = level;
+        level = newLevel; levelEl.textContent = level;
         speed = Math.max(60, 150 - (level - 1) * 15);
         clearInterval(gameLoop);
         gameLoop = setInterval(update, speed);
@@ -257,149 +330,130 @@
     }
 
     function draw() {
-      // Background
       ctx.fillStyle = COLORS.bg;
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Grid
-      ctx.strokeStyle = COLORS.grid;
-      ctx.lineWidth = 0.5;
-      for (let x = 0; x <= COLS; x++) {
-        ctx.beginPath(); ctx.moveTo(x * GRID, 0); ctx.lineTo(x * GRID, canvas.height); ctx.stroke();
-      }
-      for (let y = 0; y <= ROWS; y++) {
-        ctx.beginPath(); ctx.moveTo(0, y * GRID); ctx.lineTo(canvas.width, y * GRID); ctx.stroke();
-      }
+      ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 0.5;
+      for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*GRID,0); ctx.lineTo(x*GRID,canvas.height); ctx.stroke(); }
+      for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*GRID); ctx.lineTo(canvas.width,y*GRID); ctx.stroke(); }
 
-      // Food
       drawFood(food, COLORS.food, COLORS.foodGlow);
-
-      // Bonus food
       if (bonus) drawFood(bonus, COLORS.bonus, COLORS.bonusGlow);
 
-      // Snake body
       snake.forEach((seg, i) => {
         const isHead = i === 0;
         const t = 1 - i / snake.length;
         ctx.fillStyle = isHead ? COLORS.snakeHead : lerpColor('#1a3a2e', COLORS.snakeBody, t);
-        ctx.strokeStyle = COLORS.snakeBorder;
-        ctx.lineWidth = 1;
+        ctx.strokeStyle = COLORS.snakeBorder; ctx.lineWidth = 1;
         const pad = isHead ? 1 : 2;
-        roundRect(ctx, seg.x * GRID + pad, seg.y * GRID + pad, GRID - pad * 2, GRID - pad * 2, isHead ? 5 : 3);
-        ctx.fill();
-        ctx.stroke();
+        roundRect(ctx, seg.x*GRID+pad, seg.y*GRID+pad, GRID-pad*2, GRID-pad*2, isHead ? 5 : 3);
+        ctx.fill(); ctx.stroke();
       });
 
-      // Eyes on head
       const head = snake[0];
       ctx.fillStyle = '#1a1a2e';
       const ex = dir.x, ey = dir.y;
-      const cx = head.x * GRID + GRID / 2;
-      const cy = head.y * GRID + GRID / 2;
-      const eyeOffset = 3;
-      const eyeForward = 4;
-      const eye1 = { x: cx + ex * eyeForward - ey * eyeOffset, y: cy + ey * eyeForward + ex * eyeOffset };
-      const eye2 = { x: cx + ex * eyeForward + ey * eyeOffset, y: cy + ey * eyeForward - ex * eyeOffset };
-      ctx.beginPath(); ctx.arc(eye1.x, eye1.y, 2, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(eye2.x, eye2.y, 2, 0, Math.PI * 2); ctx.fill();
+      const cx = head.x*GRID+GRID/2, cy = head.y*GRID+GRID/2;
+      const eye1 = { x: cx+ex*4-ey*3, y: cy+ey*4+ex*3 };
+      const eye2 = { x: cx+ex*4+ey*3, y: cy+ey*4-ex*3 };
+      ctx.beginPath(); ctx.arc(eye1.x, eye1.y, 2, 0, Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(eye2.x, eye2.y, 2, 0, Math.PI*2); ctx.fill();
     }
 
     function drawFood(f, color, glow) {
-      const cx = f.x * GRID + GRID / 2;
-      const cy = f.y * GRID + GRID / 2;
-      const r = GRID / 2 - 3;
-      // Glow
-      const grad = ctx.createRadialGradient(cx, cy, 0, cx, cy, GRID);
-      grad.addColorStop(0, glow);
-      grad.addColorStop(1, 'transparent');
-      ctx.fillStyle = grad;
-      ctx.fillRect(f.x * GRID, f.y * GRID, GRID, GRID);
-      // Circle
-      ctx.fillStyle = color;
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      const cx = f.x*GRID+GRID/2, cy = f.y*GRID+GRID/2, r = GRID/2-3;
+      const grad = ctx.createRadialGradient(cx,cy,0,cx,cy,GRID);
+      grad.addColorStop(0, glow); grad.addColorStop(1, 'transparent');
+      ctx.fillStyle = grad; ctx.fillRect(f.x*GRID, f.y*GRID, GRID, GRID);
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
     }
 
     function roundRect(ctx, x, y, w, h, r) {
       ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.lineTo(x + w - r, y);
-      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-      ctx.lineTo(x + w, y + h - r);
-      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-      ctx.lineTo(x + r, y + h);
-      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-      ctx.lineTo(x, y + r);
-      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
+      ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
+      ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
+      ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
       ctx.closePath();
     }
 
     function lerpColor(a, b, t) {
-      const ah = parseInt(a.slice(1), 16), bh = parseInt(b.slice(1), 16);
-      const ar = (ah >> 16) & 0xff, ag = (ah >> 8) & 0xff, ab = ah & 0xff;
-      const br = (bh >> 16) & 0xff, bg = (bh >> 8) & 0xff, bb = bh & 0xff;
-      const r = Math.round(ar + (br - ar) * t);
-      const g = Math.round(ag + (bg - ag) * t);
-      const bl2 = Math.round(ab + (bb - ab) * t);
-      return `rgb(${r},${g},${bl2})`;
+      const ah=parseInt(a.slice(1),16), bh=parseInt(b.slice(1),16);
+      const ar=(ah>>16)&0xff, ag=(ah>>8)&0xff, ab=ah&0xff;
+      const br=(bh>>16)&0xff, bg=(bh>>8)&0xff, bb=bh&0xff;
+      return `rgb(${Math.round(ar+(br-ar)*t)},${Math.round(ag+(bg-ag)*t)},${Math.round(ab+(bb-ab)*t)})`;
     }
 
     function gameOver() {
       clearInterval(gameLoop);
       running = false;
-      overlayTitle.textContent = 'Game Over';
-      overlayMsg.textContent = `You scored:`;
+
+      const lb = addScore(playerName, score);
+
+      playerLabel.textContent = `${playerName} scored:`;
       finalScoreEl.textContent = score;
-      finalScoreEl.style.display = 'block';
-      startBtn.textContent = 'Play Again';
-      overlay.style.display = 'flex';
+      renderLeaderboard(lb, playerName, score);
+
+      gameoverScreen.style.display = 'flex';
     }
 
     function startGame() {
-      overlay.style.display = 'none';
-      finalScoreEl.style.display = 'none';
+      gameoverScreen.style.display = 'none';
+      pauseScreen.style.display = 'none';
       init();
       running = true;
       clearInterval(gameLoop);
       gameLoop = setInterval(update, speed);
     }
 
-    startBtn.addEventListener('click', startGame);
+    // ── Name screen ──
+    function submitName() {
+      const name = nameInput.value.trim();
+      if (!name) { nameInput.focus(); return; }
+      playerName = name;
+      nameScreen.style.display = 'none';
+      startGame();
+    }
 
+    nameBtn.addEventListener('click', submitName);
+    nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
+
+    playAgainBtn.addEventListener('click', startGame);
+    resumeBtn.addEventListener('click', () => {
+      pauseScreen.style.display = 'none';
+      paused = false;
+      gameLoop = setInterval(update, speed);
+    });
+
+    // ── Keyboard ──
     document.addEventListener('keydown', e => {
       const keys = {
-        ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
-        ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
-        w: { x: 0, y: -1 }, s: { x: 0, y: 1 },
-        a: { x: -1, y: 0 }, d: { x: 1, y: 0 },
-        W: { x: 0, y: -1 }, S: { x: 0, y: 1 },
-        A: { x: -1, y: 0 }, D: { x: 1, y: 0 },
+        ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1}, ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
+        w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0},
+        W:{x:0,y:-1}, S:{x:0,y:1}, A:{x:-1,y:0}, D:{x:1,y:0},
       };
+
       if (e.key === 'p' || e.key === 'P') {
         if (!running) return;
         paused = !paused;
         if (paused) {
           clearInterval(gameLoop);
-          overlayTitle.textContent = 'Paused';
-          overlayMsg.textContent = 'Press P to resume';
-          startBtn.textContent = 'Resume';
-          overlay.style.display = 'flex';
+          pauseScreen.style.display = 'flex';
         } else {
-          overlay.style.display = 'none';
+          pauseScreen.style.display = 'none';
           gameLoop = setInterval(update, speed);
         }
         return;
       }
+
       const newDir = keys[e.key];
       if (newDir) {
         e.preventDefault();
-        // Prevent reversing
-        if (newDir.x !== -dir.x || newDir.y !== -dir.y) {
-          nextDir = newDir;
-        }
+        if (newDir.x !== -dir.x || newDir.y !== -dir.y) nextDir = newDir;
       }
     });
 
-    // Touch support
+    // ── Touch ──
     let touchStart = null;
     canvas.addEventListener('touchstart', e => { touchStart = e.touches[0]; }, { passive: true });
     canvas.addEventListener('touchend', e => {
@@ -407,16 +461,16 @@
       const dx = e.changedTouches[0].clientX - touchStart.clientX;
       const dy = e.changedTouches[0].clientY - touchStart.clientY;
       if (Math.abs(dx) > Math.abs(dy)) {
-        const newDir = dx > 0 ? { x: 1, y: 0 } : { x: -1, y: 0 };
-        if (newDir.x !== -dir.x) nextDir = newDir;
+        const nd = dx > 0 ? {x:1,y:0} : {x:-1,y:0};
+        if (nd.x !== -dir.x) nextDir = nd;
       } else {
-        const newDir = dy > 0 ? { x: 0, y: 1 } : { x: 0, y: -1 };
-        if (newDir.y !== -dir.y) nextDir = newDir;
+        const nd = dy > 0 ? {x:0,y:1} : {x:0,y:-1};
+        if (nd.y !== -dir.y) nextDir = nd;
       }
       touchStart = null;
     }, { passive: true });
 
-    // Draw initial state
+    // Initial draw
     init();
     draw();
   </script>
