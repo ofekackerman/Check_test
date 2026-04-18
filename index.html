@@ -3,476 +3,879 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Snake Game</title>
+  <title>CloudShare – Public Cloud Logs & Errors</title>
   <style>
-    * { margin: 0; padding: 0; box-sizing: border-box; }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #f0f2f5;
+      --surface:   #ffffff;
+      --border:    #dde1e7;
+      --text:      #1a1d23;
+      --muted:     #6b7280;
+      --brand:     #0057ff;
+      --brand-lt:  #e8eeff;
+      --error:     #d93025;
+      --error-lt:  #fde8e7;
+      --warn:      #e6900a;
+      --warn-lt:   #fef3e2;
+      --ok:        #1a8a3c;
+      --ok-lt:     #e6f4ec;
+      --radius:    6px;
+      --shadow:    0 2px 12px rgba(0,0,0,.10);
+      --shadow-lg: 0 8px 32px rgba(0,0,0,.16);
+    }
 
     body {
-      background: #1a1a2e;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
       min-height: 100vh;
-      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-      color: #eee;
     }
 
-    h1 {
-      font-size: 2.5rem;
-      margin-bottom: 10px;
-      color: #4ecca3;
-      letter-spacing: 4px;
-      text-transform: uppercase;
-    }
-
-    #scoreboard {
+    /* ─── TOP BAR ─── */
+    .topbar {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 24px;
+      height: 52px;
       display: flex;
-      gap: 40px;
-      margin-bottom: 16px;
-      font-size: 1.1rem;
+      align-items: center;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+    .topbar-logo { font-weight: 700; font-size: 16px; color: var(--brand); letter-spacing: -.3px; }
+    .topbar-divider { width: 1px; height: 24px; background: var(--border); }
+    .topbar-title { font-weight: 600; font-size: 14px; color: var(--muted); }
+    .topbar-badge {
+      margin-left: auto;
+      background: var(--error-lt);
+      color: var(--error);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 12px;
+      border: 1px solid #f5c6c3;
     }
 
-    #scoreboard span { color: #a0a0c0; }
-    #scoreboard strong { color: #4ecca3; }
+    /* ─── LAYOUT ─── */
+    .layout { display: flex; height: calc(100vh - 52px); }
 
-    #game-container { position: relative; }
-
-    canvas {
-      border: 2px solid #4ecca3;
-      border-radius: 4px;
-      box-shadow: 0 0 30px rgba(78, 204, 163, 0.3);
-      display: block;
-    }
-
-    /* ── Screens ── */
-    .screen {
-      position: absolute;
-      inset: 0;
-      background: rgba(26, 26, 46, 0.92);
+    /* ─── SIDEBAR ─── */
+    .sidebar {
+      width: 280px;
+      min-width: 280px;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
       display: flex;
       flex-direction: column;
+      overflow: hidden;
+    }
+    .sidebar-header {
+      padding: 14px 16px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+    }
+    .env-list { overflow-y: auto; flex: 1; }
+    .env-item {
+      display: flex;
       align-items: center;
-      justify-content: center;
-      border-radius: 4px;
-      padding: 20px;
-    }
-
-    .screen h2 {
-      font-size: 2rem;
-      color: #4ecca3;
-      margin-bottom: 16px;
-    }
-
-    .screen p { color: #a0a0c0; margin-bottom: 6px; font-size: 0.95rem; }
-
-    /* Name entry */
-    #name-screen input {
-      background: #0f1a35;
-      border: 2px solid #4ecca3;
-      border-radius: 4px;
-      color: #fff;
-      font-size: 1.2rem;
+      gap: 10px;
       padding: 10px 16px;
-      text-align: center;
-      width: 220px;
-      margin-bottom: 18px;
-      outline: none;
-    }
-
-    #name-screen input:focus { border-color: #38b28e; }
-
-    button {
-      background: #4ecca3;
-      color: #1a1a2e;
-      border: none;
-      padding: 12px 32px;
-      font-size: 1rem;
-      font-weight: bold;
-      border-radius: 4px;
       cursor: pointer;
-      letter-spacing: 1px;
-      transition: background 0.2s;
+      border-bottom: 1px solid var(--border);
+      transition: background .12s;
+      position: relative;
+    }
+    .env-item:hover { background: var(--bg); }
+    .env-item.active { background: var(--brand-lt); }
+    .env-item.active::before {
+      content: '';
+      position: absolute;
+      left: 0; top: 0; bottom: 0;
+      width: 3px;
+      background: var(--brand);
+      border-radius: 0 3px 3px 0;
+    }
+    .env-avatar {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: #c7d2fe;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 12px; color: #3730a3;
+      flex-shrink: 0;
+    }
+    .env-info { flex: 1; min-width: 0; }
+    .env-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .env-meta { font-size: 12px; color: var(--muted); }
+    .status-dot {
+      width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0;
+    }
+    .status-dot.error  { background: var(--error); box-shadow: 0 0 0 3px var(--error-lt); }
+    .status-dot.ok     { background: var(--ok); }
+    .status-dot.warn   { background: var(--warn); }
+    .status-dot.running { background: var(--brand); animation: pulse 1.4s ease infinite; }
+
+    @keyframes pulse {
+      0%,100% { opacity: 1; }
+      50% { opacity: .4; }
     }
 
-    button:hover { background: #38b28e; }
+    /* ─── MAIN PANEL ─── */
+    .main { flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
 
-    /* Game-over screen */
-    #gameover-screen .final-score {
-      font-size: 1.6rem;
+    /* ─── ENV HEADER ─── */
+    .env-header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .env-header-avatar {
+      width: 44px; height: 44px; border-radius: 50%;
+      background: #c7d2fe;
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 16px; color: #3730a3;
+    }
+    .env-header-info h2 { font-size: 16px; font-weight: 700; }
+    .env-header-info p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .env-header-status {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .pill.error { background: var(--error-lt); color: var(--error); border: 1px solid #f5c6c3; }
+    .pill.ok    { background: var(--ok-lt);    color: var(--ok);    border: 1px solid #b7e4c7; }
+    .pill.warn  { background: var(--warn-lt);  color: var(--warn);  border: 1px solid #f5d8a0; }
+    .pill.running { background: var(--brand-lt); color: var(--brand); border: 1px solid #b8c8ff; }
+
+    /* ─── ERRORS PINNED SECTION ─── */
+    .section-label {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+
+    .error-card {
+      background: var(--surface);
+      border: 1px solid #f5c6c3;
+      border-left: 4px solid var(--error);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      margin-bottom: 8px;
+    }
+    .error-card.warn {
+      border-color: #f5d8a0;
+      border-left-color: var(--warn);
+    }
+
+    .error-card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+    }
+    .error-icon { font-size: 16px; flex-shrink: 0; margin-top: 1px; }
+    .error-body { flex: 1; min-width: 0; }
+    .error-title { font-weight: 700; color: var(--error); font-size: 13px; }
+    .error-card.warn .error-title { color: var(--warn); }
+    .error-subtitle { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .error-message {
+      font-family: 'Menlo', 'Monaco', 'Consolas', monospace;
+      font-size: 12px;
+      color: #b91c1c;
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-top: 8px;
+      word-break: break-all;
+    }
+    .error-card.warn .error-message {
+      color: #92400e;
+      background: #fffbeb;
+      border-color: #fde68a;
+    }
+    .error-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 5px 12px;
+      border-radius: 4px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: background .12s, opacity .12s;
+    }
+    .btn:hover { opacity: .85; }
+    .btn-outline {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover { background: var(--bg); opacity: 1; }
+    .btn-error {
+      background: var(--error-lt);
+      color: var(--error);
+      border: 1px solid #f5c6c3;
+    }
+    .btn-brand {
+      background: var(--brand);
       color: #fff;
-      margin: 4px 0 16px;
+    }
+    .escalate-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--error);
+      background: var(--error-lt);
+      border: 1px solid #f5c6c3;
+      border-radius: 4px;
+      padding: 3px 8px;
+    }
+    .self-badge {
+      display: inline-flex; align-items: center; gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--ok);
+      background: var(--ok-lt);
+      border: 1px solid #b7e4c7;
+      border-radius: 4px;
+      padding: 3px 8px;
     }
 
-    /* Leaderboard */
-    #leaderboard {
-      width: 100%;
+    /* Output expansion */
+    .expand-btn {
+      background: none;
+      border: none;
+      color: var(--brand);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      padding: 0;
+      display: flex; align-items: center; gap: 4px;
+      margin-top: 6px;
+    }
+    .expand-btn:hover { text-decoration: underline; }
+
+    .output-block {
+      display: none;
+      font-family: 'Menlo', 'Monaco', 'Consolas', monospace;
+      font-size: 12px;
+      background: #0f172a;
+      color: #94a3b8;
+      border-radius: 4px;
+      padding: 12px;
+      margin-top: 8px;
+      max-height: 260px;
+      overflow-y: auto;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-all;
+      position: relative;
+    }
+    .output-block.open { display: block; }
+    .output-block .out-error { color: #f87171; }
+    .output-block .out-ok    { color: #4ade80; }
+    .output-block .out-info  { color: #60a5fa; }
+    .output-block .out-warn  { color: #fbbf24; }
+
+    /* ─── ALL LOGS ─── */
+    .logs-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .logs-card-header {
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      background: #fafbfc;
+    }
+    .logs-card-title { font-weight: 700; font-size: 13px; }
+    .filter-row {
+      display: flex; gap: 6px;
+    }
+    .filter-btn {
+      padding: 4px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      transition: all .12s;
+    }
+    .filter-btn.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .filter-btn.active-error { background: var(--error); color: #fff; border-color: var(--error); }
+
+    .log-table { width: 100%; border-collapse: collapse; }
+    .log-table th {
+      text-align: left;
+      padding: 8px 16px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: .4px;
+      text-transform: uppercase;
+      color: var(--muted);
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border);
+    }
+    .log-table td {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .log-table tr:last-child td { border-bottom: none; }
+    .log-table tr.row-error { background: #fff8f8; }
+    .log-table tr.row-ok    { }
+    .log-table tr.row-running { background: #f0f5ff; }
+
+    .log-status-icon { font-size: 14px; }
+    .log-command { font-weight: 600; font-size: 13px; }
+    .log-detail  { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .log-ts { font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .log-expand-btn {
+      background: none; border: none;
+      color: var(--brand);
+      font-size: 12px; font-weight: 600;
+      cursor: pointer; padding: 0;
+    }
+    .log-expand-btn:hover { text-decoration: underline; }
+    .log-inline-output {
+      display: none;
+      font-family: 'Menlo', monospace;
+      font-size: 11px;
+      background: #0f172a;
+      color: #94a3b8;
+      border-radius: 4px;
+      padding: 10px;
+      margin-top: 6px;
       max-height: 200px;
       overflow-y: auto;
-      margin-bottom: 18px;
+      white-space: pre-wrap;
+      word-break: break-all;
+      line-height: 1.5;
     }
+    .log-inline-output.open { display: block; }
 
-    #leaderboard table {
+    /* ─── MODAL ─── */
+    .modal-overlay {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      padding: 20px;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: 8px;
+      box-shadow: var(--shadow-lg);
       width: 100%;
-      border-collapse: collapse;
-      font-size: 0.9rem;
+      max-width: 720px;
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
     }
-
-    #leaderboard th {
-      color: #4ecca3;
-      text-align: left;
-      padding: 4px 8px;
-      border-bottom: 1px solid #2a2a4a;
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 10px;
     }
-
-    #leaderboard td {
-      padding: 5px 8px;
-      border-bottom: 1px solid #1e1e3a;
-      color: #c0c0d0;
+    .modal-header h3 { font-size: 15px; font-weight: 700; flex: 1; }
+    .modal-close {
+      background: none; border: none;
+      font-size: 20px; cursor: pointer; color: var(--muted);
+      line-height: 1;
+      padding: 4px;
+      border-radius: 4px;
     }
+    .modal-close:hover { background: var(--bg); color: var(--text); }
+    .modal-body { padding: 20px; overflow-y: auto; flex: 1; display: flex; flex-direction: column; gap: 16px; }
+    .modal-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex; gap: 8px; justify-content: flex-end;
+    }
+    .btn-secondary { background: var(--bg); color: var(--text); border: 1px solid var(--border); }
+    .btn-secondary:hover { opacity: .85; }
 
-    #leaderboard tr.me td {
+    /* empty state */
+    .empty { text-align: center; padding: 48px 24px; color: var(--muted); }
+    .empty-icon { font-size: 40px; margin-bottom: 12px; }
+
+    /* tooltip badge */
+    .tooltip-wrap { position: relative; display: inline-flex; }
+    .tooltip-wrap .tooltip-text {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%; transform: translateX(-50%);
+      background: #1a1d23;
       color: #fff;
-      background: rgba(78, 204, 163, 0.15);
-      font-weight: bold;
+      font-size: 11px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      white-space: nowrap;
+      pointer-events: none;
+      z-index: 10;
     }
-
-    #leaderboard tr.me td:first-child::after { content: ' ◀'; color: #4ecca3; }
-
-    #controls {
-      margin-top: 16px;
-      color: #606080;
-      font-size: 0.85rem;
-      text-align: center;
-      line-height: 1.8;
-    }
+    .tooltip-wrap:hover .tooltip-text { display: block; }
   </style>
 </head>
 <body>
-  <h1>Snake</h1>
-  <div id="scoreboard">
-    <div><span>Score: </span><strong id="score">0</strong></div>
-    <div><span>Best: </span><strong id="best">0</strong></div>
-    <div><span>Level: </span><strong id="level">1</strong></div>
+
+<!-- TOP BAR -->
+<header class="topbar">
+  <span class="topbar-logo">CloudShare</span>
+  <div class="topbar-divider"></div>
+  <span class="topbar-title">Instructor Console · CrowdStrike Training Lab</span>
+  <span class="topbar-badge" id="global-error-badge">⚠ 2 environments have errors</span>
+</header>
+
+<div class="layout">
+
+  <!-- SIDEBAR: environment list -->
+  <aside class="sidebar">
+    <div class="sidebar-header">Environments (5)</div>
+    <div class="env-list" id="env-list"></div>
+  </aside>
+
+  <!-- MAIN PANEL -->
+  <main class="main" id="main-panel">
+    <div class="empty">
+      <div class="empty-icon">☁️</div>
+      <p>Select an environment from the left to view its logs and errors.</p>
+    </div>
+  </main>
+</div>
+
+<!-- FULL OUTPUT MODAL -->
+<div class="modal-overlay" id="output-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <span style="font-size:18px">📄</span>
+      <h3 id="modal-title">Full Output</h3>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="output-block open" id="modal-output" style="max-height:440px;"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-secondary" onclick="closeModal()">Close</button>
+      <button class="btn btn-brand" onclick="copyOutput()">Copy Output</button>
+    </div>
   </div>
+</div>
 
-  <div id="game-container">
-    <canvas id="canvas" width="400" height="400"></canvas>
+<script>
+/* ── DATA ── */
+const ENVS = [
+  {
+    id: 1,
+    name: 'Sarah Chen',
+    initials: 'SC',
+    role: 'Instructor',
+    status: 'error',
+    template: 'CRWD-Advanced-AWS',
+    logs: [
+      {
+        id: 'l1', ts: '09:14:32', command: 'Apply Terraform Script',
+        status: 'error',
+        summary: 'Terraform run failed',
+        detail: 'aws_kms_key.cmk: Error creating KMS Key: InvalidArnException',
+        escalate: true,
+        output: `<span class="out-info">Initializing the backend...</span>
+<span class="out-info">Initializing provider plugins...</span>
+<span class="out-ok">Terraform has been successfully initialized!</span>
 
-    <!-- Name entry screen -->
-    <div class="screen" id="name-screen">
-      <h2>Snake</h2>
-      <p>Enter your name to play</p>
-      <input id="name-input" type="text" maxlength="16" placeholder="Your name" autocomplete="off" />
-      <button id="name-btn">Play</button>
+<span class="out-info">Terraform used the selected providers to generate the following execution plan.</span>
+
+  # aws_kms_key.cmk will be created
+  + resource "aws_kms_key" "cmk" {
+      + arn                                = (known after apply)
+      + customer_master_key_spec           = "SYMMETRIC_DEFAULT"
+      + description                        = "CrowdStrike training CMK"
+      + enable_key_rotation                = true
+      + key_id                             = (known after apply)
+      + key_usage                          = "ENCRYPT_DECRYPT"
+    }
+
+<span class="out-warn">Plan: 1 to add, 0 to change, 0 to destroy.</span>
+
+<span class="out-error">╷</span>
+<span class="out-error">│ Error: creating KMS Key: InvalidArnException: The provided ARN in the KMS key policy is invalid</span>
+<span class="out-error">│</span>
+<span class="out-error">│   with aws_kms_key.cmk,</span>
+<span class="out-error">│   on main.tf line 12, in resource "aws_kms_key" "cmk":</span>
+<span class="out-error">│   12: resource "aws_kms_key" "cmk" {</span>
+<span class="out-error">╵</span>
+
+<span class="out-error">AWS Error Code:    InvalidArnException</span>
+<span class="out-error">AWS Request ID:    a1b2c3d4-e5f6-7890-abcd-ef1234567890</span>
+<span class="out-error">AWS Status Code:   400</span>`
+      },
+      {
+        id: 'l2', ts: '09:13:50', command: 'Enable External Access',
+        status: 'ok',
+        summary: 'External access enabled successfully',
+        detail: null, escalate: false, output: null
+      },
+      {
+        id: 'l3', ts: '09:12:01', command: 'List Instances',
+        status: 'ok',
+        summary: '3 instances found',
+        detail: null, escalate: false, output: null
+      },
+      {
+        id: 'l4', ts: '09:10:45', command: 'Apply Terraform Script',
+        status: 'ok',
+        summary: 'Baseline network applied successfully',
+        detail: null, escalate: false,
+        output: `<span class="out-info">Initializing the backend...</span>
+<span class="out-ok">Terraform has been successfully initialized!</span>
+<span class="out-ok">Apply complete! Resources: 4 added, 0 changed, 0 destroyed.</span>`
+      },
+    ]
+  },
+  {
+    id: 2,
+    name: 'Marcus Webb',
+    initials: 'MW',
+    role: 'Student',
+    status: 'error',
+    template: 'CRWD-Advanced-AWS',
+    logs: [
+      {
+        id: 'l5', ts: '09:22:17', command: 'Apply Terraform Script',
+        status: 'error',
+        summary: 'Terraform run failed',
+        detail: 'ami-0abc1234def567890: The image id \'[ami-0abc1234def567890]\' does not exist',
+        escalate: true,
+        output: `<span class="out-info">Initializing the backend...</span>
+<span class="out-ok">Terraform has been successfully initialized!</span>
+
+<span class="out-error">╷</span>
+<span class="out-error">│ Error: Error launching source instance: InvalidAMIID.NotFound: The image id '[ami-0abc1234def567890]' does not exist</span>
+<span class="out-error">│   status code: 400, request id: b2c3d4e5-f6a7-8901-bcde-f12345678901</span>
+<span class="out-error">│</span>
+<span class="out-error">│   with aws_instance.crwd_sensor_host,</span>
+<span class="out-error">│   on instances.tf line 8, in resource "aws_instance" "crwd_sensor_host":</span>
+<span class="out-error">│    8: resource "aws_instance" "crwd_sensor_host" {</span>
+<span class="out-error">╵</span>
+
+<span class="out-error">AWS Error Code:    InvalidAMIID.NotFound</span>
+<span class="out-error">AWS Request ID:    b2c3d4e5-f6a7-8901-bcde-f12345678901</span>
+<span class="out-error">AWS Status Code:   400</span>
+<span class="out-warn">Note: The AMI ami-0abc1234def567890 has been deregistered or is not available in us-east-1.</span>
+<span class="out-warn">Please contact CloudShare support to update the AMI reference.</span>`
+      },
+      {
+        id: 'l6', ts: '09:21:05', command: 'List Instances',
+        status: 'ok',
+        summary: '0 instances found',
+        detail: null, escalate: false, output: null
+      },
+    ]
+  },
+  {
+    id: 3,
+    name: 'Priya Nair',
+    initials: 'PN',
+    role: 'Student',
+    status: 'running',
+    template: 'CRWD-Advanced-AWS',
+    logs: [
+      {
+        id: 'l7', ts: '09:25:03', command: 'Apply Terraform Script',
+        status: 'running',
+        summary: 'In progress…',
+        detail: null, escalate: false, output: null
+      },
+      {
+        id: 'l8', ts: '09:24:11', command: 'Enable External Access',
+        status: 'ok',
+        summary: 'External access enabled',
+        detail: null, escalate: false, output: null
+      },
+    ]
+  },
+  {
+    id: 4,
+    name: 'James Torres',
+    initials: 'JT',
+    role: 'Student',
+    status: 'ok',
+    template: 'CRWD-Advanced-AWS',
+    logs: [
+      {
+        id: 'l9', ts: '09:18:44', command: 'Apply Terraform Script',
+        status: 'ok',
+        summary: 'All resources applied',
+        detail: null, escalate: false,
+        output: `<span class="out-ok">Apply complete! Resources: 7 added, 0 changed, 0 destroyed.</span>`
+      },
+      {
+        id: 'l10', ts: '09:17:30', command: 'Enable External Access',
+        status: 'ok',
+        summary: 'External access enabled',
+        detail: null, escalate: false, output: null
+      },
+    ]
+  },
+  {
+    id: 5,
+    name: 'Aisha Kamara',
+    initials: 'AK',
+    role: 'Student',
+    status: 'ok',
+    template: 'CRWD-Advanced-AWS',
+    logs: [
+      {
+        id: 'l11', ts: '09:20:11', command: 'Apply Terraform Script',
+        status: 'ok',
+        summary: 'All resources applied',
+        detail: null, escalate: false,
+        output: `<span class="out-ok">Apply complete! Resources: 7 added, 0 changed, 0 destroyed.</span>`
+      },
+    ]
+  },
+];
+
+let activeEnvId = null;
+let logFilter = 'all';
+
+/* ── STATUS helpers ── */
+const STATUS_ICON = { error: '❌', ok: '✅', running: '⏳', warn: '⚠️' };
+const STATUS_LABEL = { error: 'Error', ok: 'Healthy', running: 'Running', warn: 'Warning' };
+
+/* ── RENDER SIDEBAR ── */
+function renderSidebar() {
+  const el = document.getElementById('env-list');
+  el.innerHTML = ENVS.map(e => `
+    <div class="env-item${e.id === activeEnvId ? ' active' : ''}" onclick="selectEnv(${e.id})">
+      <div class="env-avatar">${e.initials}</div>
+      <div class="env-info">
+        <div class="env-name">${e.name}</div>
+        <div class="env-meta">${e.role}</div>
+      </div>
+      <div class="status-dot ${e.status}"></div>
     </div>
+  `).join('');
+}
 
-    <!-- Pause screen -->
-    <div class="screen" id="pause-screen" style="display:none">
-      <h2>Paused</h2>
-      <p>Press P or click to resume</p>
-      <button id="resume-btn">Resume</button>
+/* ── RENDER MAIN PANEL ── */
+function renderMain(envId) {
+  const env = ENVS.find(e => e.id === envId);
+  if (!env) return;
+
+  const errors = env.logs.filter(l => l.status === 'error');
+  const filteredLogs = logFilter === 'errors'
+    ? env.logs.filter(l => l.status === 'error')
+    : env.logs;
+
+  const errorsHtml = errors.length === 0 ? '' : `
+    <div>
+      <div class="section-label">⚠ Active Errors (${errors.length})</div>
+      ${errors.map(l => renderErrorCard(l, env.role)).join('')}
     </div>
+  `;
 
-    <!-- Game over screen -->
-    <div class="screen" id="gameover-screen" style="display:none">
-      <h2>Game Over</h2>
-      <p id="player-label"></p>
-      <div class="final-score" id="final-score"></div>
-      <div id="leaderboard"></div>
-      <button id="play-again-btn">Play Again</button>
+  const logsHtml = `
+    <div class="logs-card">
+      <div class="logs-card-header">
+        <span class="logs-card-title">All Cloud Logs</span>
+        <div class="filter-row">
+          <button class="filter-btn${logFilter==='all'?' active':''}" onclick="setFilter('all')">All</button>
+          <button class="filter-btn${logFilter==='errors'?' active-error active':''}" onclick="setFilter('errors')">Errors only</button>
+        </div>
+      </div>
+      <table class="log-table">
+        <thead>
+          <tr>
+            <th style="width:32px"></th>
+            <th>Command</th>
+            <th style="width:130px">Time</th>
+            <th style="width:100px">Details</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${filteredLogs.map(l => renderLogRow(l)).join('')}
+        </tbody>
+      </table>
     </div>
-  </div>
+  `;
 
-  <div id="controls">Arrow keys / WASD &nbsp;|&nbsp; P to pause</div>
+  document.getElementById('main-panel').innerHTML = `
+    <div class="env-header">
+      <div class="env-header-avatar">${env.initials}</div>
+      <div class="env-header-info">
+        <h2>${env.name}</h2>
+        <p>${env.role} · ${env.template}</p>
+      </div>
+      <div class="env-header-status">
+        <span class="pill ${env.status}">${STATUS_ICON[env.status]} ${STATUS_LABEL[env.status]}</span>
+      </div>
+    </div>
+    ${errorsHtml}
+    ${logsHtml}
+  `;
+}
 
-  <script>
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d');
-    const GRID = 20;
-    const COLS = canvas.width / GRID;
-    const ROWS = canvas.height / GRID;
+function renderErrorCard(log, role) {
+  const escalateBadge = log.escalate
+    ? `<span class="escalate-badge">🔴 Requires CloudShare support</span>`
+    : `<span class="self-badge">✅ Self-serviceable</span>`;
 
-    const scoreEl      = document.getElementById('score');
-    const bestEl       = document.getElementById('best');
-    const levelEl      = document.getElementById('level');
-    const nameScreen   = document.getElementById('name-screen');
-    const nameInput    = document.getElementById('name-input');
-    const nameBtn      = document.getElementById('name-btn');
-    const pauseScreen  = document.getElementById('pause-screen');
-    const resumeBtn    = document.getElementById('resume-btn');
-    const gameoverScreen = document.getElementById('gameover-screen');
-    const playerLabel  = document.getElementById('player-label');
-    const finalScoreEl = document.getElementById('final-score');
-    const leaderboardEl = document.getElementById('leaderboard');
-    const playAgainBtn = document.getElementById('play-again-btn');
+  const viewMoreBtn = log.output
+    ? `<button class="expand-btn" onclick="toggleOutput('erout-${log.id}', this)">▶ View full output</button>
+       <div class="output-block" id="erout-${log.id}">${log.output}</div>`
+    : '';
 
-    const COLORS = {
-      bg: '#16213e', grid: '#1a2540',
-      snakeHead: '#4ecca3', snakeBody: '#2d9b7d', snakeBorder: '#38b28e',
-      food: '#e94560', foodGlow: 'rgba(233,69,96,0.4)',
-      bonus: '#f5a623', bonusGlow: 'rgba(245,166,35,0.4)',
-    };
+  const studentEscalate = role === 'Student' ? '' : escalateBadge;
 
-    // ── Leaderboard storage ──
-    function getLeaderboard() {
-      try { return JSON.parse(localStorage.getItem('snakeLeaderboard') || '[]'); }
-      catch { return []; }
-    }
+  return `
+    <div class="error-card">
+      <div class="error-card-top">
+        <span class="error-icon">❌</span>
+        <div class="error-body">
+          <div class="error-title">${log.command} Failed</div>
+          <div class="error-subtitle">${log.ts}</div>
+          ${log.detail ? `<div class="error-message">${escHtml(log.detail)}</div>` : ''}
+        </div>
+      </div>
+      <div class="error-actions">
+        ${role !== 'Student' ? escalateBadge : `<span class="self-badge">ℹ View details below</span>`}
+        ${log.output ? `<button class="btn btn-outline" onclick="openModal('${log.id}', '${escAttr(log.command)} – Full Output')">📄 View full output</button>` : ''}
+      </div>
+      ${viewMoreBtn}
+    </div>
+  `;
+}
 
-    function saveLeaderboard(lb) {
-      localStorage.setItem('snakeLeaderboard', JSON.stringify(lb));
-    }
+function renderLogRow(log) {
+  const expandBtn = log.output
+    ? `<button class="log-expand-btn" onclick="toggleOutput('lout-${log.id}', this)">▶ View output</button>`
+    : `<span style="color:var(--muted);font-size:12px">—</span>`;
 
-    function addScore(name, s) {
-      const lb = getLeaderboard();
-      lb.push({ name, score: s, date: new Date().toLocaleDateString() });
-      lb.sort((a, b) => b.score - a.score);
-      if (lb.length > 20) lb.length = 20;
-      saveLeaderboard(lb);
-      return lb;
-    }
+  return `
+    <tr class="row-${log.status}">
+      <td class="log-status-icon">${STATUS_ICON[log.status] || ''}</td>
+      <td>
+        <div class="log-command">${log.command}</div>
+        <div class="log-detail">${log.summary}${log.detail ? ' · ' + escHtml(log.detail) : ''}</div>
+        ${log.output ? `<div class="log-inline-output" id="lout-${log.id}">${log.output}</div>` : ''}
+      </td>
+      <td class="log-ts">${log.ts}</td>
+      <td>${expandBtn}</td>
+    </tr>
+  `;
+}
 
-    function renderLeaderboard(lb, currentName, currentScore) {
-      // Find the index of the entry we just added (first match)
-      const myIndex = lb.findIndex(e => e.name === currentName && e.score === currentScore);
+/* ── INTERACTIONS ── */
+function selectEnv(id) {
+  activeEnvId = id;
+  logFilter = 'all';
+  renderSidebar();
+  renderMain(id);
+}
 
-      let html = '<table><thead><tr><th>#</th><th>Name</th><th>Score</th></tr></thead><tbody>';
-      lb.forEach((e, i) => {
-        const isMine = i === myIndex;
-        html += `<tr${isMine ? ' class="me"' : ''}>
-          <td>${i + 1}</td>
-          <td>${escHtml(e.name)}</td>
-          <td>${e.score}</td>
-        </tr>`;
-      });
-      html += '</tbody></table>';
-      leaderboardEl.innerHTML = html;
+function setFilter(f) {
+  logFilter = f;
+  renderMain(activeEnvId);
+}
 
-      // Scroll the player's row into view
-      const myRow = leaderboardEl.querySelector('tr.me');
-      if (myRow) myRow.scrollIntoView({ block: 'nearest' });
-    }
+function toggleOutput(id, btn) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  const open = el.classList.toggle('open');
+  btn.textContent = open ? '▼ Hide output' : '▶ View output';
+  if (btn.classList.contains('expand-btn')) {
+    btn.textContent = open ? '▼ Hide output' : '▶ View full output';
+  }
+}
 
-    function escHtml(s) {
-      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-    }
+function openModal(logId, title) {
+  const env = ENVS.find(e => e.id === activeEnvId);
+  if (!env) return;
+  const log = env.logs.find(l => l.id === logId);
+  if (!log || !log.output) return;
 
-    // ── Game state ──
-    let snake, dir, nextDir, food, bonus, score, best, level, speed, gameLoop, paused, running, playerName;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-output').innerHTML = log.output;
+  document.getElementById('output-modal').classList.add('open');
+}
 
-    best = parseInt(localStorage.getItem('snakeBest') || '0');
-    bestEl.textContent = best;
+function closeModal() {
+  document.getElementById('output-modal').classList.remove('open');
+}
 
-    function init() {
-      snake = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
-      dir = { x: 1, y: 0 };
-      nextDir = { x: 1, y: 0 };
-      score = 0; level = 1; speed = 150; paused = false; bonus = null;
-      scoreEl.textContent = 0;
-      levelEl.textContent = 1;
-      placeFood();
-    }
+function copyOutput() {
+  const text = document.getElementById('modal-output').innerText;
+  navigator.clipboard.writeText(text).then(() => {
+    const btn = document.querySelector('#output-modal .btn-brand');
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => { btn.textContent = 'Copy Output'; }, 1800);
+  });
+}
 
-    function placeFood() {
-      food = randomEmpty();
-      if (Math.random() < 0.2) {
-        bonus = randomEmpty();
-        clearTimeout(bonus._timer);
-        bonus._timer = setTimeout(() => { bonus = null; draw(); }, 5000);
-      }
-    }
+document.getElementById('output-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
 
-    function randomEmpty() {
-      let pos;
-      do {
-        pos = { x: Math.floor(Math.random() * COLS), y: Math.floor(Math.random() * ROWS) };
-      } while (
-        snake.some(s => s.x === pos.x && s.y === pos.y) ||
-        (food && pos.x === food.x && pos.y === food.y)
-      );
-      return pos;
-    }
+/* ── HELPERS ── */
+function escHtml(s) {
+  return String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;');
+}
+function escAttr(s) {
+  return String(s).replace(/'/g,"\\'");
+}
 
-    function update() {
-      dir = nextDir;
-      const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
-
-      if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) return gameOver();
-      if (snake.some(s => s.x === head.x && s.y === head.y)) return gameOver();
-
-      snake.unshift(head);
-
-      let ate = false;
-      if (head.x === food.x && head.y === food.y) {
-        score += level * 10; ate = true; updateScore(); placeFood();
-      } else if (bonus && head.x === bonus.x && head.y === bonus.y) {
-        score += level * 30; clearTimeout(bonus._timer); bonus = null; ate = true; updateScore();
-      }
-
-      if (!ate) snake.pop();
-      draw();
-    }
-
-    function updateScore() {
-      scoreEl.textContent = score;
-      if (score > best) {
-        best = score; bestEl.textContent = best;
-        localStorage.setItem('snakeBest', best);
-      }
-      const newLevel = Math.floor(score / 100) + 1;
-      if (newLevel !== level) {
-        level = newLevel; levelEl.textContent = level;
-        speed = Math.max(60, 150 - (level - 1) * 15);
-        clearInterval(gameLoop);
-        gameLoop = setInterval(update, speed);
-      }
-    }
-
-    function draw() {
-      ctx.fillStyle = COLORS.bg;
-      ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-      ctx.strokeStyle = COLORS.grid; ctx.lineWidth = 0.5;
-      for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*GRID,0); ctx.lineTo(x*GRID,canvas.height); ctx.stroke(); }
-      for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*GRID); ctx.lineTo(canvas.width,y*GRID); ctx.stroke(); }
-
-      drawFood(food, COLORS.food, COLORS.foodGlow);
-      if (bonus) drawFood(bonus, COLORS.bonus, COLORS.bonusGlow);
-
-      snake.forEach((seg, i) => {
-        const isHead = i === 0;
-        const t = 1 - i / snake.length;
-        ctx.fillStyle = isHead ? COLORS.snakeHead : lerpColor('#1a3a2e', COLORS.snakeBody, t);
-        ctx.strokeStyle = COLORS.snakeBorder; ctx.lineWidth = 1;
-        const pad = isHead ? 1 : 2;
-        roundRect(ctx, seg.x*GRID+pad, seg.y*GRID+pad, GRID-pad*2, GRID-pad*2, isHead ? 5 : 3);
-        ctx.fill(); ctx.stroke();
-      });
-
-      const head = snake[0];
-      ctx.fillStyle = '#1a1a2e';
-      const ex = dir.x, ey = dir.y;
-      const cx = head.x*GRID+GRID/2, cy = head.y*GRID+GRID/2;
-      const eye1 = { x: cx+ex*4-ey*3, y: cy+ey*4+ex*3 };
-      const eye2 = { x: cx+ex*4+ey*3, y: cy+ey*4-ex*3 };
-      ctx.beginPath(); ctx.arc(eye1.x, eye1.y, 2, 0, Math.PI*2); ctx.fill();
-      ctx.beginPath(); ctx.arc(eye2.x, eye2.y, 2, 0, Math.PI*2); ctx.fill();
-    }
-
-    function drawFood(f, color, glow) {
-      const cx = f.x*GRID+GRID/2, cy = f.y*GRID+GRID/2, r = GRID/2-3;
-      const grad = ctx.createRadialGradient(cx,cy,0,cx,cy,GRID);
-      grad.addColorStop(0, glow); grad.addColorStop(1, 'transparent');
-      ctx.fillStyle = grad; ctx.fillRect(f.x*GRID, f.y*GRID, GRID, GRID);
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI*2); ctx.fill();
-    }
-
-    function roundRect(ctx, x, y, w, h, r) {
-      ctx.beginPath();
-      ctx.moveTo(x+r,y); ctx.lineTo(x+w-r,y); ctx.quadraticCurveTo(x+w,y,x+w,y+r);
-      ctx.lineTo(x+w,y+h-r); ctx.quadraticCurveTo(x+w,y+h,x+w-r,y+h);
-      ctx.lineTo(x+r,y+h); ctx.quadraticCurveTo(x,y+h,x,y+h-r);
-      ctx.lineTo(x,y+r); ctx.quadraticCurveTo(x,y,x+r,y);
-      ctx.closePath();
-    }
-
-    function lerpColor(a, b, t) {
-      const ah=parseInt(a.slice(1),16), bh=parseInt(b.slice(1),16);
-      const ar=(ah>>16)&0xff, ag=(ah>>8)&0xff, ab=ah&0xff;
-      const br=(bh>>16)&0xff, bg=(bh>>8)&0xff, bb=bh&0xff;
-      return `rgb(${Math.round(ar+(br-ar)*t)},${Math.round(ag+(bg-ag)*t)},${Math.round(ab+(bb-ab)*t)})`;
-    }
-
-    function gameOver() {
-      clearInterval(gameLoop);
-      running = false;
-
-      const lb = addScore(playerName, score);
-
-      playerLabel.textContent = `${playerName} scored:`;
-      finalScoreEl.textContent = score;
-      renderLeaderboard(lb, playerName, score);
-
-      gameoverScreen.style.display = 'flex';
-    }
-
-    function startGame() {
-      gameoverScreen.style.display = 'none';
-      pauseScreen.style.display = 'none';
-      init();
-      running = true;
-      clearInterval(gameLoop);
-      gameLoop = setInterval(update, speed);
-    }
-
-    // ── Name screen ──
-    function submitName() {
-      const name = nameInput.value.trim();
-      if (!name) { nameInput.focus(); return; }
-      playerName = name;
-      nameScreen.style.display = 'none';
-      startGame();
-    }
-
-    nameBtn.addEventListener('click', submitName);
-    nameInput.addEventListener('keydown', e => { if (e.key === 'Enter') submitName(); });
-
-    playAgainBtn.addEventListener('click', startGame);
-    resumeBtn.addEventListener('click', () => {
-      pauseScreen.style.display = 'none';
-      paused = false;
-      gameLoop = setInterval(update, speed);
-    });
-
-    // ── Keyboard ──
-    document.addEventListener('keydown', e => {
-      const keys = {
-        ArrowUp:{x:0,y:-1}, ArrowDown:{x:0,y:1}, ArrowLeft:{x:-1,y:0}, ArrowRight:{x:1,y:0},
-        w:{x:0,y:-1}, s:{x:0,y:1}, a:{x:-1,y:0}, d:{x:1,y:0},
-        W:{x:0,y:-1}, S:{x:0,y:1}, A:{x:-1,y:0}, D:{x:1,y:0},
-      };
-
-      if (e.key === 'p' || e.key === 'P') {
-        if (!running) return;
-        paused = !paused;
-        if (paused) {
-          clearInterval(gameLoop);
-          pauseScreen.style.display = 'flex';
-        } else {
-          pauseScreen.style.display = 'none';
-          gameLoop = setInterval(update, speed);
-        }
-        return;
-      }
-
-      const newDir = keys[e.key];
-      if (newDir) {
-        e.preventDefault();
-        if (newDir.x !== -dir.x || newDir.y !== -dir.y) nextDir = newDir;
-      }
-    });
-
-    // ── Touch ──
-    let touchStart = null;
-    canvas.addEventListener('touchstart', e => { touchStart = e.touches[0]; }, { passive: true });
-    canvas.addEventListener('touchend', e => {
-      if (!touchStart) return;
-      const dx = e.changedTouches[0].clientX - touchStart.clientX;
-      const dy = e.changedTouches[0].clientY - touchStart.clientY;
-      if (Math.abs(dx) > Math.abs(dy)) {
-        const nd = dx > 0 ? {x:1,y:0} : {x:-1,y:0};
-        if (nd.x !== -dir.x) nextDir = nd;
-      } else {
-        const nd = dy > 0 ? {x:0,y:1} : {x:0,y:-1};
-        if (nd.y !== -dir.y) nextDir = nd;
-      }
-      touchStart = null;
-    }, { passive: true });
-
-    // Initial draw
-    init();
-    draw();
-  </script>
+/* ── INIT ── */
+renderSidebar();
+// Auto-select first errored env
+const firstError = ENVS.find(e => e.status === 'error');
+if (firstError) selectEnv(firstError.id);
+</script>
 </body>
 </html>
